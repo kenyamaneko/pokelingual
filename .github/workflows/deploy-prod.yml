@@ -29,7 +29,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: kenyamaneko/keyandnotes-tools/.github/workflows/create-version-tag.yml@v1.2.0
+    uses: kenyamaneko/keyandnotes-tools/.github/workflows/create-version-tag.yml@v1.3.0
     with:
       bump_kind: ${{ inputs.bump }}
 
