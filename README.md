@@ -24,6 +24,7 @@
 | ドキュメント | 内容 |
 |---|---|
 | [セットアップ](docs/setup.md) | ローカル開発環境の起動、別の Google Cloud プロジェクトでの構築手順 |
+| [手順書に入れる値](docs/ops/app-values.md) | 共通の手順書 (keyandnotes-runbooks。非公開で、閲覧の権限が要る) に入れる pokelingual の値 |
 | [技術判断記録（ADR）](docs/adr/) | 各設計判断の背景・理由・結果 |
 | [業務判断記録（BDR）](docs/bdr/) | 仕様・ゲームルールの背景・理由・結果 |
 | [運用手順書](docs/ops/) | prod リリース・ロールバック・アラート対応と緊急停止・Firestore バックアップ復旧・コスト設計の手順 |
