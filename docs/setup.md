@@ -4,7 +4,7 @@
 
 このリポジトリをクローンして別の Google Cloud プロジェクトで動かすための手順。
 
-共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。手順書の `{{...}}` に入れる値は、[手順書に入れる値](ops/app-values.md)にある。
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](ops/app-values.md)にある。
 
 ### 前提条件
 

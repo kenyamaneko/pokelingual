@@ -1,6 +1,6 @@
 # 手順書に入れる値
 
-[keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書の `{{...}}` に入れる、pokelingual の値。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。
+[keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書の `{{...}}` に入れる、pokelingual の値。
 
 `{{環境}}` は `dev` か `prod` に置き換える。別の Google Cloud プロジェクトに構築するときは、`{{プロジェクト ID}}` を自分で決めた ID にする。
 

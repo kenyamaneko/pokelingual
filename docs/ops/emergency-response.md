@@ -2,7 +2,7 @@
 
 Cloud Monitoring / Billing Budget のアラートが発報したときの初動と、サービスを一時的に絞る・止めるための手順。
 
-共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。`{{環境}}` は `prod` にする。
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。`{{環境}}` は `prod` にする。
 
 想定結果にならないときは、表示されたエラーの原因を直して、同じ手順を実行し直す。
 

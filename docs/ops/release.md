@@ -2,7 +2,7 @@
 
 dev への反映、prod へのリリース、デプロイ後の検証の手順。バージョンアップの種類の選び方は、keyandnotes-rules のバージョニングとCI方針に従う。
 
-共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。
 
 ## dev への反映
 

@@ -2,7 +2,7 @@
 
 prod へのリリース (「Deploy to Prod」の実行) 後に不具合が発覚したときの切り戻し手順。prod は自動ロールバックを持たない (ADR-025) ため、切り戻しは本手順の手動操作で行う。
 
-共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。keyandnotes-runbooks は非公開のリポジトリで、読むには閲覧の権限が要る。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。`{{環境}}` は `prod` にする。
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。`{{環境}}` は `prod` にする。
 
 ## 注意書き
 
