@@ -2,9 +2,11 @@
 
 dev への反映、prod へのリリース、デプロイ後の検証の手順。バージョンアップの種類の選び方は、keyandnotes-rules のバージョニングとCI方針に従う。
 
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。
+
 ## dev への反映
 
-feature ブランチの PR を `main` にマージする。マージで「Deploy to Dev」が自動で実行される。実行の流れは次のとおり。
+feature ブランチの PR を `main` にマージする。マージの操作は、[変更の Pull Request とマージ](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/pull-request.md)の「Pull Request の作成とマージ」に従う。マージで「Deploy to Dev」が自動で実行される。実行の流れは次のとおり。
 
 1. 共有 CI (lint・テスト・E2E) を実行する。通らなければ以降は実行されない。
 2. backend を Cloud Run へデプロイする。
@@ -12,37 +14,18 @@ feature ブランチの PR を `main` にマージする。マージで「Deploy
 4. frontend を Firebase Hosting へデプロイする。
 5. スモークの成功と frontend のデプロイを待って、dev に対するシナリオテストを実行する。
 
-`**.md`・`docs/**`・`rules/**`・`.claude/**`・`.vscode/**` のみを変更したマージでは実行されない。手動で実行するときは、GitHub Actions の「Deploy to Dev」から「Run workflow」で `main` を選ぶ。
+`**.md`・`docs/**`・`rules/**`・`.claude/**`・`.vscode/**` のみを変更したマージでは実行されない。手動で実行するときは、[ワークフローの手動の実行と結果の確認](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/workflow.md)の「手動の実行」で「Deploy to Dev」を実行する。
 
 dev の画面に表示されるバージョンは、`git describe --tags --always` の結果になる。最新のバージョンタグから N コミット先なら `v1.0.0-N-g<sha>` と表示される。
 
 ## prod へのリリース
 
-1. リリースする `main` の最新コミットについて、「Deploy to Dev」が成功していることを確認する。prod へのデプロイではテストを実行しないため、検証は dev で済ませておく。
+prod へのデプロイではテストを実行しないため、検証は dev で済ませておく。
 
-   ```bash
-   gh run list --workflow deploy-dev.yml --branch main --limit 3
-   ```
-
-2. `main` で「Deploy to Prod」を実行する。バージョンアップの種類 `bump` は `patch`・`minor`・`major` から選ぶ。
-
-   ```bash
-   gh workflow run deploy-prod.yml --ref main -f bump=patch   # patch / minor / major
-   ```
-
-   GitHub の画面から実行するときは、Actions → Deploy to Prod → Run workflow で、「Use workflow from」に `main` を、「Version bump level」に種類を選ぶ。
-
-3. 実行が成功するまで待つ。
-
-   ```bash
-   gh run list --workflow deploy-prod.yml --limit 1
-   ```
-
-4. 打たれたバージョンタグを確認する。
-
-   ```bash
-   git fetch --tags && git tag --sort=-v:refname | head -1
-   ```
+1. [ワークフローの手動の実行と結果の確認](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/workflow.md)の「実行の結果の確認」で、`deploy-dev.yml` の実行を表示する。
+   - 想定結果: リリースする `main` の最新コミットの実行が成功している
+2. [バージョンタグと本番デプロイ](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/release.md)の「本番デプロイのワークフローの実行」を行う。
+   - 想定結果: すべてのジョブが成功し、新しいバージョンタグが表示される
 
 実行の流れは次のとおり。
 
@@ -57,16 +40,11 @@ dev の画面に表示されるバージョンは、`git describe --tags --alway
 
 ### 最初のバージョンタグ
 
-再利用ワークフローは、リモートにバージョンタグが 1 つも無いと失敗する。バージョンタグが無いリポでは、最初のタグを手で打ってから「Deploy to Prod」を実行する。
-
-```bash
-git tag v1.0.0 <main のコミット>
-git push origin v1.0.0
-```
+再利用ワークフローは、リモートにバージョンタグが 1 つも無いと失敗する。バージョンタグが無いリポでは、「Deploy to Prod」を実行する前に、[バージョンタグと本番デプロイ](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/release.md)の「最初のバージョンタグ」を行う。
 
 ### デプロイが途中で失敗したとき
 
-`Tag Version` が成功した後に失敗すると、タグはすでに打たれている。同じ実行の「Re-run failed jobs」で失敗したジョブだけを再実行すると、同じタグとコミットのまま続きを実行できる。「Deploy to Prod」を新たに実行すると、次のバージョンのタグが打たれる。
+[バージョンタグと本番デプロイ](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/release.md)の「失敗したジョブの再実行」を行う。
 
 リリース後に不具合が発覚したときの切り戻しは[ロールバック手順](rollback-prod.md)に従う。
 
@@ -110,6 +88,6 @@ prod のレート制限は実ユーザーと共有するため、クエスト (G
    | `signUp did not return a localId` | prod の新規登録が無効になっている |
    | `/api/quest/...` が期待した項目を返さない | Gemini・Firestore・レート制限カウンターの配線 |
 
-2. backend 側の原因は Cloud Run のログで調べる。コマンドは[アラート対応と緊急停止の手順](emergency-response.md)の「共通の初動」にある。
+2. backend 側の原因は Cloud Run のログで調べる。調べ方は[アラート対応と緊急停止の手順](emergency-response.md)の「共通の初動」にある。
 3. シナリオテストが失敗したときは、実行の成果物 `scenario-dev-real-results` (7 日間保持) にテスト結果がある。
-4. prod のスモークが失敗したら、利用者への影響を確認し、直せなければ[ロールバック手順](rollback-prod.md)で切り戻す。
+4. prod のスモークが失敗したら、ユーザーへの影響を確認し、直せなければ[ロールバック手順](rollback-prod.md)で切り戻す。

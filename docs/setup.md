@@ -4,6 +4,8 @@
 
 このリポジトリをクローンして別の Google Cloud プロジェクトで動かすための手順。
 
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](ops/app-values.md)にある。
+
 ### 前提条件
 
 - Node.js 22+
@@ -13,39 +15,27 @@
 - Upstash アカウント（クエストセッションの Redis ストア用）
 - GitHub リポジトリ
 
+### 注意書き
+
+- 想定結果にならないときは、表示されたエラーの原因を直して、同じ手順を実行し直す
+- dev と prod の環境は、別の Google Cloud プロジェクトにする。`{{環境}}` は `dev` か `prod` に置き換える
+
 ### Google Cloud プロジェクトの準備
 
-dev 環境と prod 環境でそれぞれ Google Cloud プロジェクトを作成する。
+環境ごとに行う。
 
-```bash
-# プロジェクト作成（例）
-gcloud projects create my-pokelingual-dev --name="Pokelingual Dev"
-gcloud projects create my-pokelingual-prod --name="Pokelingual Prod"
+1. [Google Cloud のプロジェクトの準備](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/project.md)の「gcloud のログインと ADC」を行う。
+   - 想定結果: `Credentials saved to file:` で始まる行が表示される
+2. [Google Cloud のプロジェクトの準備](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/project.md)の「プロジェクトの作成」を行う。
+   - 想定結果: `ACTIVE` と表示される
+3. [Google Cloud のプロジェクトの準備](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/project.md)の「課金の紐付け」を行う。
+   - 想定結果: `billingEnabled: true` が表示される
+4. [Google Cloud のプロジェクトの準備](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/project.md)の「API の有効化」を行う。
+   - 想定結果: エラーが表示されずに終わる
 
-# 課金アカウントのリンク（必須）
-gcloud billing accounts list
-gcloud billing projects link my-pokelingual-dev --billing-account=BILLING_ACCOUNT_ID
-gcloud billing projects link my-pokelingual-prod --billing-account=BILLING_ACCOUNT_ID
-```
+### Terraform の変数の設定
 
-### Terraform でインフラ構築
-
-state は環境ごとに別プロジェクトの GCS バケットへ保存する（dev/prod が別プロジェクトのため）。
-
-```bash
-# tfstate 用バケットを環境ごとに作成（初回のみ）
-gcloud storage buckets create gs://my-pokelingual-dev-tfstate \
-  --project=my-pokelingual-dev --location=asia-northeast1 \
-  --uniform-bucket-level-access --public-access-prevention=enforced
-gcloud storage buckets update gs://my-pokelingual-dev-tfstate --versioning
-
-gcloud storage buckets create gs://my-pokelingual-prod-tfstate \
-  --project=my-pokelingual-prod --location=asia-northeast1 \
-  --uniform-bucket-level-access --public-access-prevention=enforced
-gcloud storage buckets update gs://my-pokelingual-prod-tfstate --versioning
-```
-
-`environments/dev/terraform.tfvars`（prod も同様に `environments/prod/terraform.tfvars`）を自分の環境に合わせて編集する。すべての変数に default 値がなく未設定だと apply が失敗するため、以下を一つずつ確認する。
+環境ごとに行う。すべての変数に default 値がなく、未設定だと apply が失敗する。
 
 | 変数 | 説明 | 値の目安 |
 |---|---|---|
@@ -62,22 +52,31 @@ gcloud storage buckets update gs://my-pokelingual-prod-tfstate --versioning
 | `slack_notification_channel_id` | 手動作成した Slack 通知チャネルのリソース名 | 使わないなら `""` |
 | `billing_account_id` | 請求アカウント ID | 使わないなら `""` |
 | `monthly_budget_jpy` | 月次予算の上限（円）。5/50/100% でアラート | `5000` |
+| `max_instance_count` | backend の Cloud Run の最大インスタンス数 | dev: `1` / prod: `3` |
 
-`slack_notification_channel_id` は OAuth 認可が必要で Terraform から作成できないため、使う場合は Slack 側で先にチャネルを作成しておく。`""` のままなら Slack 通知なしで進められる。`billing_account_id` も `""` なら Billing Budget アラートは作成されない（その場合、コスト超過の検知はアプリ層のレートリミットだけに頼ることになる）。
+`billing_account_id` が `""` なら Billing Budget アラートは作成されない（その場合、コスト超過の検知はアプリ層のレートリミットだけに頼ることになる）。
 
-`backend.gcs.tfbackend` の `bucket` も、上で作成した state 用バケット名に合わせる。
+1. `terraform/environments/{{環境}}/terraform.tfvars` を、上の表の値に書き換えて保存する。
+   - 想定結果: 表のすべての変数に、自分の環境の値が入っている
+2. `terraform/environments/{{環境}}/backend.gcs.tfbackend` の `bucket` を `{{プロジェクト ID}}-tfstate` に書き換えて保存する。
+   - 想定結果: `bucket` が `{{プロジェクト ID}}-tfstate` になっている
+3. Slack に通知する場合は、[Cloud Monitoring の Slack の通知チャネル](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/slack-alert.md)の「通知チャネルの作成」を行う。
+   - 想定結果: 「Slack」の一覧に、作った通知チャネルが表示される
+4. Slack に通知する場合は、[Cloud Monitoring の Slack の通知チャネル](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/slack-alert.md)の「Terraform への反映」の手順 1 と 2 を行う。通知しない場合は、`slack_notification_channel_id` を `""` にする。
+   - 想定結果: `slack_notification_channel_id` が、通知チャネルのリソース名か `""` になっている
 
-```bash
-cd terraform
+### Terraform でインフラ構築
 
-# dev 環境
-terraform init -backend-config=environments/dev/backend.gcs.tfbackend
-terraform apply -var-file=environments/dev/terraform.tfvars
+環境ごとに行う。state は環境ごとに別プロジェクトの GCS バケットへ保存する（dev/prod が別プロジェクトのため）。
 
-# prod 環境 (別プロジェクトの state に切り替えるため -reconfigure が必要)
-terraform init -backend-config=environments/prod/backend.gcs.tfbackend -reconfigure
-terraform apply -var-file=environments/prod/terraform.tfvars
-```
+1. [Upstash の Redis のデータベースの作成](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/services/upstash-redis.md)の手順を行う。
+   - 想定結果: `rediss://` で始まる接続文字列ができる
+2. [Terraform の初回適用と反映](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/terraform.md)の「状態ファイル用バケットの作成」の「リポジトリに `bootstrap` のフォルダがないとき」を行う。
+   - 想定結果: `Updating gs://{{プロジェクト ID}}-tfstate/...` と表示される
+3. [Terraform の初回適用と反映](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/terraform.md)の「Firestore を作るアプリの、初回の適用の前の確認」を行う。
+   - 想定結果: `(default)` のデータベースが表示されない
+4. [Terraform の初回適用と反映](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/terraform.md)の「適用を 2 回に分ける」を行う。
+   - 想定結果: `Apply complete!` と、出力の値が表示される
 
 Terraform が作成するリソース:
 - Firebase プロジェクト + Web アプリ
@@ -88,144 +87,116 @@ Terraform が作成するリソース:
 - Cloud Monitoring ダッシュボード、および `alerts_enabled = true` の環境ではアラートポリシー
 - `billing_account_id` を設定した環境では Billing Budget アラート
 - サービスアカウント + IAM（Vertex AI 呼び出し用の `roles/aiplatform.user` を含む）
-- Secret Manager のシークレットの箱（Upstash Redis 接続情報用。値は空で作成され、後述の手順で手動投入する）
+- Secret Manager のシークレットの箱（Upstash Redis 接続情報用。値は空で作成され、「適用を 2 回に分ける」の中で手動で登録する）
 - ポケモン種別データのスナップショット置き場（非公開 Cloud Storage バケット）
-
-> API 有効化直後にリソース作成が失敗する場合がある。その場合は再度 `terraform apply` を実行。
 
 Gemini はサービスアカウントの ADC（Application Default Credentials）経由で Vertex AI を呼び出すため、API キーの発行・保存は不要。
 
-インフラ変更を既存環境に反映する場合も、上記と同じ `terraform apply` コマンドを使う。
-
-### Upstash Redis のセットアップ
-
-クエストセッションの永続化に使う Redis 互換ストア。Google Cloud のリソースではないため Terraform では作成できず、Upstash 側の作業になる。
-
-1. [Upstash Console](https://console.upstash.com/) でアカウントを作成し、Redis データベースを新規作成する。Cloud Run のリージョン（`asia-northeast1`、東京）に近いリージョンを選ぶとレイテンシが下がる。
-2. データベースの接続情報から ioredis 用の接続文字列（`rediss://default:PASSWORD@ENDPOINT:PORT` 形式）を控える。
-3. 前段の Terraform が作成したシークレットの箱（`pokelingual-upstash-redis-url`）へ値を投入する。
-
-   ```bash
-   echo -n "rediss://default:PASSWORD@ENDPOINT:PORT" | \
-     gcloud secrets versions add pokelingual-upstash-redis-url \
-     --project=PROJECT_ID --data-file=-
-   ```
-
-このシークレットは、後述の初回デプロイで backend の Cloud Run サービスに `UPSTASH_REDIS_URL` として渡す。値が未投入のまま real モードで起動すると、必須環境変数が欠けて起動に失敗する。
+インフラ変更を既存環境に反映するときは、[Terraform の初回適用と反映](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/terraform.md)の「2 回目以降の反映」を行う。
 
 ### Firebase Authentication の設定
 
-Terraform はメール/パスワード認証を有効化するところまでを担う。Google Sign-In の有効化と動作確認用アカウントの用意は別途必要。
+Terraform はメール/パスワード認証を有効化するところまでを担う。google.com IdP の有効化は Terraform の管理外にしている（ADR-022）。
 
-#### Google Sign-In の有効化
+`disable_new_user_signup = false` の環境（公開する prod など）では、フロントエンドのサインアップ画面（メール/パスワード）または Google Sign-In からセルフサービスで登録できる。メール/パスワードでの登録は確認メールのリンクをクリックするまでログインできない。`disable_new_user_signup = true` の環境（dev など）はセルフサービス登録の client SDK 経路自体を拒否するため、開発者アカウントは管理者が手動作成する（ADR-036）。
 
-client_secret を tfstate に平文で残さないため、google.com IdP の有効化は Terraform 管理外にしている（ADR-022）。[Firebase Console](https://console.firebase.google.com/) → プロジェクト選択 → Authentication → Sign-in method → Google を有効化する。
+環境ごとに行う。
 
-#### 動作確認用アカウントの用意
-
-`disable_new_user_signup = false` の環境（公開する prod など）では、フロントエンドのサインアップ画面（メール/パスワード）または Google Sign-In からセルフサービスで登録できる。メール/パスワードでの登録は確認メールのリンクをクリックするまでログインできない。
-
-`disable_new_user_signup = true` の環境（dev など）はセルフサービス登録の client SDK 経路自体を拒否するため、開発者アカウントは管理者が手動作成する運用にしている（ADR-036）。
-
-1. [Firebase Console](https://console.firebase.google.com/) → プロジェクト選択 → Authentication → Users → Add user でメールアドレス・パスワードを指定して作成する（Console からの作成は新規登録無効化の対象外）。作成後に表示される User UID を控える。
-2. アプリのログインは `emailVerified` を要求するため、Admin REST API で確認済みへ更新する（`scripts/smoke-prod-signup.sh` と同じ方法。実行する gcloud アカウントに Firebase Auth の管理権限が必要）。
-
-   ```bash
-   curl -s -X POST \
-     "https://identitytoolkit.googleapis.com/v1/projects/PROJECT_ID/accounts:update" \
-     -H "Authorization: Bearer $(gcloud auth print-access-token)" \
-     -H "Content-Type: application/json" \
-     -d '{"localId":"USER_UID","emailVerified":true}'
-   ```
+1. [Google でのログインの有効化とテストユーザーの作成](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firebase-auth.md)の「Google でのログインの有効化」を行う。
+   - 想定結果: 一覧の「Google」が有効と表示される
+2. [Google でのログインの有効化とテストユーザーの作成](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firebase-auth.md)の「テストユーザーの作成」で、デプロイのワークフローが使うテストユーザーを作る。
+   - 想定結果: 一覧にユーザーが追加され、「User UID」が表示される
+3. [Google でのログインの有効化とテストユーザーの作成](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firebase-auth.md)の「メールアドレスの確認が要るアプリ」を行う。
+   - 想定結果: エラーを含まない応答が表示される
+4. `disable_new_user_signup = true` の環境で開発者アカウントを使う場合は、開発者アカウントで手順 2 と 3 を行う。
+   - 想定結果: 開発者アカウントでアプリにログインできる状態になる
 
 ### GitHub Actions の設定
 
-#### GitHub Environments を作成
+「Terraform でインフラ構築」を dev と prod の両方で終えてから行う。「Deployment branches」と「Required reviewers」の設定は、[GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「注意書き」に従う。
 
-リポジトリの Settings → Environments で `dev` と `prod` を作成する。
+1. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「Environments の作成」で、`dev` を作る。
+   - 想定結果: `dev` の環境の設定画面が開く
+2. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「Environments の作成」で、`prod` を作る。
+   - 想定結果: `prod` の環境の設定画面が開く
+3. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「変数の登録」で、[手順書に入れる値](ops/app-values.md)の「GitHub の変数とシークレット」の表の変数を `dev` に登録する。`API_BASE_URL` は「初回デプロイ」で登録する。
+   - 想定結果: `dev` の変数の一覧に、登録した変数が表示される
+4. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「変数の登録」で、同じ表の変数を `prod` に登録する。`API_BASE_URL` は「初回デプロイ」で登録する。
+   - 想定結果: `prod` の変数の一覧に、登録した変数が表示される
+5. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「シークレットの登録」で、`TEST_USER_PASSWORD` を `dev` に登録する。
+   - 想定結果: `dev` のシークレットの一覧に `TEST_USER_PASSWORD` が表示される
+6. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「シークレットの登録」で、`TEST_USER_PASSWORD` を `prod` に登録する。
+   - 想定結果: `prod` のシークレットの一覧に `TEST_USER_PASSWORD` が表示される
 
-以下は機密ではない設定値（プロジェクト ID・ブラウザに出荷される Firebase Web 設定・WIF リソース識別子）なので **Variables** に設定する（Secret ではない）:
-
-| Variable | 説明 | 取得方法 |
-|----------|------|----------|
-| `WIF_PROVIDER` | WIF プロバイダーのフルパス | `terraform output wif_provider` |
-| `WIF_SERVICE_ACCOUNT` | deploy SA のメールアドレス | `terraform output wif_service_account` |
-| `TERRAFORM_PLAN_SERVICE_ACCOUNT` | PR の Terraform Plan 用 SA のメールアドレス（dev 環境のみ必須。PR の plan は dev に対してのみ実行される） | `terraform output terraform_plan_service_account` |
-| `GOOGLE_CLOUD_PROJECT_ID` | Google Cloud プロジェクト ID | `my-pokelingual-dev` 等 |
-| `FIREBASE_API_KEY` | Firebase Web API キー | `terraform output firebase_api_key` |
-| `FIREBASE_AUTH_DOMAIN` | Firebase Auth ドメイン | `PROJECT_ID.firebaseapp.com` |
-| `FIREBASE_PROJECT_ID` | Firebase プロジェクト ID | = GOOGLE_CLOUD_PROJECT_ID |
-| `FIREBASE_STORAGE_BUCKET` | Storage バケット | `PROJECT_ID.firebasestorage.app` |
-| `FIREBASE_MESSAGING_SENDER_ID` | FCM Sender ID | `terraform output firebase_messaging_sender_id` |
-| `FIREBASE_APP_ID` | Firebase App ID | `terraform output firebase_app_id` |
-| `API_BASE_URL` | バックエンド URL | Cloud Run デプロイ後に取得 |
-| `FRONTEND_URL` | フロントエンドの URL（backend の CORS 許可オリジン） | `https://PROJECT_ID.web.app` |
-| `POKEMON_SNAPSHOT_URI` | ポケモン種別データのスナップショット読み込み元 | `gs://PROJECT_ID-pokemon-snapshot/pokemon-snapshot.json` |
-
-以下は機密なので **Secret** に設定する（dev 環境のみ）:
-
-| Secret | 説明 |
-|--------|------|
-| `TEST_USER_PASSWORD` | 結合テスト用ユーザーのパスワード（任意の文字列） |
-
-> `TEST_USER_EMAIL` は deploy.yml 内でハードコード（`test@pokelingual.dev`）
+> `TEST_USER_EMAIL` は `deploy-dev.yml` と `deploy-prod.yml` にハードコードしている（`test@pokelingual.dev`）。
 > Firebase Web API キー・プロジェクト ID 等はブラウザに出荷される公開値のため、Secret ではなく Variable として扱う。
 
-#### ポケモンスナップショットの生成と配置
+### ポケモンスナップショットの生成と配置
 
-real モードの backend は起動時に、非公開の Cloud Storage バケットからポケモンの種別データのスナップショットを読み込む。スナップショットが未配置だと起動に失敗するため、backend をデプロイする前に次を済ませておく。`main` への push は dev へ自動デプロイされるので、この変更をマージする前に dev で 1〜3 を実行する。prod も次の「Deploy to Prod」の実行前に同じ手順を行う。
+real モードの backend は起動時に、非公開の Cloud Storage バケットからポケモンの種別データのスナップショットを読み込む。スナップショットが未配置だと起動に失敗するため、backend をデプロイする前に次を済ませておく。`main` への push は dev へ自動デプロイされる。バケット `{{プロジェクト ID}}-pokemon-snapshot` は、「Terraform でインフラ構築」で作成される。
 
-1. `terraform apply`（前述「Terraform でインフラ構築」）でバケット `PROJECT_ID-pokemon-snapshot` を作成する。
-2. スナップショットを生成する。生成物 (`backend/pokemon-snapshot.json`) はポケモン社の著作物を含むため、公開リポジトリにコミットしない。
+1. スナップショットを生成する。生成物 (`backend/pokemon-snapshot.json`) はポケモン社の著作物を含むため、公開リポジトリにコミットしない。
+
    ```bash
    make snapshot-generate
    ```
-3. バケットへアップロードする（dev/prod は専用ターゲットを使う）。
+
+   - 想定結果: `backend/pokemon-snapshot.json` ができる
+2. dev のバケットへアップロードする。
+
    ```bash
    make snapshot-upload-dev
+   ```
+
+   - 想定結果: エラーが表示されずに終わる
+3. prod のバケットへアップロードする。
+
+   ```bash
    make snapshot-upload-prod
    ```
+
+   - 想定結果: エラーが表示されずに終わる
 
 各ターゲットの詳細（入力データ・取得範囲など）は `Makefile` を参照。生成スクリプトを再実行するのは、取得範囲（既定 898）を広げるときと、レコードに含める項目を増やすときに限る。
 
 ローカルの real モードで動かす場合は、`POKEMON_SNAPSHOT_URI` にローカルの JSON パス（例: `./pokemon-snapshot.json`）を指定すると Cloud Storage の代わりにそのファイルを読む。
 
-#### 初回デプロイ
+### 初回デプロイ
 
-初回は Cloud Run サービスがまだ存在しないため、手動でデプロイする。前段の Upstash シークレット投入とスナップショットのアップロードを済ませていないと、起動に失敗する。
+Terraform が作る Cloud Run のサービスはサンプルのイメージで動くため、初回は手動でデプロイする。シークレットの値の登録とスナップショットのアップロードを済ませていないと、起動に失敗する。環境ごとに行う。
 
-```bash
-# Artifact Registry への push 用に Docker 認証を設定
-gcloud auth configure-docker REGION-docker.pkg.dev
+1. [Terraform の初回適用と反映](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/terraform.md)の「最初のイメージのプッシュ」を行う。
+   - 想定結果: `TAGS` が `initial` の行が表示される
+2. リポジトリのルートで、backend をデプロイする。
 
-# バックエンド（ビルドコンテキストはリポジトリルート。shared/api-types を含むため）
-docker build -f backend/Dockerfile -t REGION-docker.pkg.dev/PROJECT_ID/pokelingual-backend/api:initial .
-docker push REGION-docker.pkg.dev/PROJECT_ID/pokelingual-backend/api:initial
+   ```bash
+   # 環境非依存の共通設定は backend/.env.infra、環境ごとの運用値は backend/.env.dev（prod は backend/.env.prod）、
+   # チューニングパラメーターは backend/.env.tuning を唯一の情報源とする
+   INFRA_VARS=$(grep -vE '^(#|$)' backend/.env.infra | paste -sd, -)
+   ENV_VARS=$(grep -vE '^(#|$)' backend/.env.{{環境}} | paste -sd, -)
+   TUNING_VARS=$(grep -vE '^(#|$)' backend/.env.tuning | paste -sd, -)
+   ENV_KV=(
+     "APP_MODE=real"
+     "FRONTEND_URL=https://{{プロジェクト ID}}.web.app"
+     "GOOGLE_CLOUD_PROJECT={{プロジェクト ID}}"
+     "POKEMON_SNAPSHOT_URI=gs://{{プロジェクト ID}}-pokemon-snapshot/pokemon-snapshot.json"
+   )
+   UPDATE_ENV_VARS=$(IFS=,; echo "${ENV_KV[*]},${INFRA_VARS},${ENV_VARS},${TUNING_VARS}")
 
-# 環境非依存の共通設定は backend/.env.infra、環境ごとの運用値は backend/.env.dev（prod は backend/.env.prod）、
-# チューニングパラメーターは backend/.env.tuning を唯一の情報源とする
-INFRA_VARS=$(grep -vE '^(#|$)' backend/.env.infra | paste -sd, -)
-ENV_VARS=$(grep -vE '^(#|$)' backend/.env.dev | paste -sd, -)
-TUNING_VARS=$(grep -vE '^(#|$)' backend/.env.tuning | paste -sd, -)
-ENV_KV=(
-  "APP_MODE=real"
-  "FRONTEND_URL=https://PROJECT_ID.web.app"
-  "GOOGLE_CLOUD_PROJECT=PROJECT_ID"
-  "POKEMON_SNAPSHOT_URI=gs://PROJECT_ID-pokemon-snapshot/pokemon-snapshot.json"
-)
-UPDATE_ENV_VARS=$(IFS=,; echo "${ENV_KV[*]},${INFRA_VARS},${ENV_VARS},${TUNING_VARS}")
+   gcloud run deploy pokelingual-api-{{環境}} \
+     --image asia-northeast1-docker.pkg.dev/{{プロジェクト ID}}/pokelingual-backend/api:initial \
+     --region asia-northeast1 --project {{プロジェクト ID}} \
+     --service-account pokelingual-api-{{環境}}@{{プロジェクト ID}}.iam.gserviceaccount.com \
+     --update-secrets "UPSTASH_REDIS_URL=pokelingual-upstash-redis-url:latest" \
+     --update-env-vars "${UPDATE_ENV_VARS}" \
+     --allow-unauthenticated
+   ```
 
-gcloud run deploy pokelingual-api-dev \
-  --image REGION-docker.pkg.dev/PROJECT_ID/pokelingual-backend/api:initial \
-  --region asia-northeast1 --project PROJECT_ID \
-  --service-account pokelingual-api-dev@PROJECT_ID.iam.gserviceaccount.com \
-  --update-secrets "UPSTASH_REDIS_URL=pokelingual-upstash-redis-url:latest" \
-  --update-env-vars "${UPDATE_ENV_VARS}" \
-  --allow-unauthenticated
-
-# API_BASE_URL を取得して GitHub Variables に設定
-gcloud run services describe pokelingual-api-dev --region asia-northeast1 --format 'value(status.url)'
-```
+   - 想定結果: `has been deployed` を含む行が表示される
+3. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「Firebase のウェブの設定と URL の値」の手順 5 を行う。
+   - 想定結果: `https://` で始まる URL が表示される
+4. [GitHub の変数とシークレットの登録](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/github/actions-settings.md)の「変数の登録」で、手順 3 の URL を `API_BASE_URL` に登録する。
+   - 想定結果: 変数の一覧に `API_BASE_URL` が表示される
 
 以降は `main` への push で dev、GitHub Actions の「Deploy to Prod」の実行で prod に自動デプロイされる。タグ (`v*`) はワークフローが打つ。後続のデプロイは `.github/workflows/deploy-dev.yml` / `deploy-prod.yml` の定義に従うため、`--max-instances` 等ここにないフラグが追加で付くことがある。
 

@@ -1,44 +1,26 @@
 # Firestore の手動バックアップと復旧手順
 
-定期バックアップと PITR は未導入 (#123 で検討) のため、復旧の起点は本手順で取った export だけになる。データ移行や import など、データを壊しうる操作の前には必ず export を取る。
+Firestore のデータを手動で export し、export した内容から復旧する手順。データ移行や import など、データを壊しうる操作の前には必ず export を取る。prod の Firestore は、Point-in-Time Recovery (PITR) を有効にしている (ADR-032)。
 
-対象は Firestore に保存されたデータ (ユーザーの捕獲データ・設定など)。進行中のクエストはメモリ内にあり (ADR-013)、バックアップの対象に含まれない。
+対象は Firestore に保存されたデータ (ユーザーの捕獲データ・設定など)。進行中のクエストは Redis にあり (ADR-037)、バックアップの対象に含まれない。
+
+共通の操作は [keyandnotes-runbooks](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/README.md) の手順書に従う。手順書の `{{...}}` に入れる値は、[手順書に入れる値](app-values.md)にある。`{{環境}}` は `prod` にする。
+
+## 注意書き
+
+- 想定結果にならないときは、表示されたエラーの原因を直して、同じ手順を実行し直す
+- import は上書きで、巻き戻せない
 
 ## バックアップ (export)
 
-初回のみ、export 先のバケットを作る。バケットは Firestore と同じロケーション (asia-northeast1) に作る必要がある。
-
-```bash
-gcloud storage buckets create gs://pokelingual-prod-firestore-export \
-  --project=pokelingual-prod --location=asia-northeast1 \
-  --uniform-bucket-level-access --public-access-prevention=enforced
-```
-
-全コレクションを対象に export を実行する。
-
-```bash
-gcloud firestore export \
-  "gs://pokelingual-prod-firestore-export/$(date +%Y%m%d-%H%M%S)" \
-  --project=pokelingual-prod
-```
-
-- export は厳密な時点スナップショットではない。export 中に書き込まれたデータは、含まれることも含まれないこともある。
-- プロジェクトのオーナー権限で実行すれば追加の権限設定は不要。別プロジェクトのバケットへ export する場合は、Firestore のサービスエージェントにバケットへの書き込み権限が要る。
+1. export 先のバケットが無い場合は、[Firestore のバックアップと復旧](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firestore-backup.md)の「export 先のバケットの作成」を行う。
+   - 想定結果: export 先のバケットがある
+2. [Firestore のバックアップと復旧](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firestore-backup.md)の「バックアップ (export)」を行う。
+   - 想定結果: 実行した日時の名前のフォルダが表示される
 
 ## 復旧 (import)
 
-1. 復旧前に、現状のデータを別パスへ export する。import は上書きで巻き戻せないため、復旧に失敗したときの戻り先を先に確保する。
-
-2. import を実行する。
-
-   ```bash
-   gcloud firestore import \
-     "gs://pokelingual-prod-firestore-export/<バックアップのタイムスタンプ>" \
-     --project=pokelingual-prod
-   ```
-
-import は export に含まれる document を上書きするが、export 後に作られた document は削除しない。export 時点へ完全に戻す必要がある場合は、それ以降に作られた document を特定して手で消す。
-
-## 復旧後の確認
-
-アプリにログインし、図鑑と設定が復元した時点の内容になっていることを画面で確認する。
+1. [Firestore のバックアップと復旧](https://github.com/kenyamaneko/keyandnotes-runbooks/blob/main/google-cloud/firestore-backup.md)の「復旧 (import)」を行う。
+   - 想定結果: エラーが表示されずに終わる
+2. アプリにログインし、図鑑と設定を確かめる。
+   - 想定結果: 図鑑と設定が、復元した時点の内容になっている
