@@ -43,7 +43,7 @@ Slack 通知は、手動作成した通知チャネルを terraform 変数 `slac
 
 ## サービスを緊急停止する
 
-権利者からの申し立てなど、サービス全体を即時に公開停止する場合の手順 (README の「ライセンス & 法的事項」を根拠とする)。
+権利者からの申し立てなど、サービス全体を即時に公開停止する場合の手順 (README の「ライセンス」を根拠とする)。
 
 停止中は「Deploy to Prod」と prod の `terraform apply` を実行しない。「Deploy to Prod」は hosting を再デプロイし、`terraform apply` は backend の公開アクセスを戻すため、停止が解除される。
 
